@@ -1,0 +1,234 @@
+###############################################################################
+# IMDB Sentiment Analysis API - REST Client
+###############################################################################
+# Para usar este archivo:
+# 1. Instalar extensión "REST Client" en VS Code (humao.rest-client)
+# 2. Click en "Send Request" sobre cada petición
+# 3. La API debe estar corriendo: uv run uvicorn src.api:app --reload
+###############################################################################
+
+@baseUrl = http://localhost:8000
+@contentType = application/json
+
+###############################################################################
+# 1. HEALTH CHECK
+###############################################################################
+
+### Health Check
+GET {{baseUrl}}/health
+
+###############################################################################
+# 2. SENTIMENT PREDICTIONS
+###############################################################################
+
+### Reseña Positiva - Caso Típico
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "This movie was absolutely fantastic! The acting was superb and the plot kept me engaged from start to finish. Highly recommend it to everyone!"
+}
+
+###
+
+### Reseña Negativa - Caso Típico
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Terrible movie. Complete waste of time and money. The acting was poor, the story made no sense, and I walked out halfway through."
+}
+
+###
+
+### Reseña Positiva - Corta
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Amazing film!"
+}
+
+###
+
+### Reseña Negativa - Corta
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Awful and boring."
+}
+
+###
+
+### Reseña Mixta - Edge Case
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "The special effects were amazing and the cinematography was beautiful, but unfortunately the story was quite weak and the characters were underdeveloped."
+}
+
+###
+
+### Reseña Entusiasta
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Best movie I've seen this year! The performances were outstanding, the direction was brilliant, and the soundtrack was perfect. A true masterpiece!"
+}
+
+###
+
+### Reseña Muy Negativa
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "One of the worst movies ever made. Poor acting, terrible script, and absolutely no redeeming qualities. Don't waste your time or money on this disaster."
+}
+
+###
+
+### Reseña con Lenguaje Técnico
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "The cinematography and mise-en-scène were exceptional. However, the narrative structure was convoluted and the character development felt rushed."
+}
+
+###
+
+### Reseña Nostálgica
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "This film reminded me of the classic movies I grew up watching. It has heart, charm, and wonderful performances that made me laugh and cry."
+}
+
+###
+
+### Reseña de Acción
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Non-stop action from beginning to end! The stunts were incredible and the fight choreography was top-notch. Pure adrenaline rush!"
+}
+
+###
+
+### Reseña de Drama
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "A deeply moving drama that explores complex human emotions. The performances were raw and authentic, leaving me thinking about it for days."
+}
+
+###############################################################################
+# 3. ERROR HANDLING TESTS
+###############################################################################
+
+### Error: Campo vacío
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": ""
+}
+
+###
+
+### Error: Sin campo review_text
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "text": "This should fail"
+}
+
+###
+
+### Error: Body vacío
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{}
+
+###
+
+### Error: JSON malformado
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Missing closing quote
+}
+
+###############################################################################
+# 4. PERFORMANCE TESTS
+###############################################################################
+
+### Test de Latencia 1
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Great movie!"
+}
+
+###
+
+### Test de Latencia 2
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Excellent performances and amazing direction!"
+}
+
+###
+
+### Test de Latencia 3
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "The best film of the year with outstanding cinematography!"
+}
+
+###############################################################################
+# 5. SIMILAR REVIEWS VALIDATION
+###############################################################################
+
+### Validar Similar Reviews - Positiva
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Absolutely incredible! One of the best movies I've ever seen. The cast was perfect and every scene was beautifully crafted."
+}
+
+###
+
+### Validar Similar Reviews - Negativa
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "Horrible experience. Everything was bad from start to finish. Save your money and skip this disaster."
+}
+
+###############################################################################
+# NOTES
+###############################################################################
+# - Cada petición está separada por ###
+# - Click en "Send Request" que aparece sobre cada petición
+# - Los resultados aparecen en una nueva pestaña
+# - Puedes usar variables como @baseUrl para cambiar el endpoint fácilmente
+# - Para ejecutar múltiples requests, usa la extensión
+###############################################################################
