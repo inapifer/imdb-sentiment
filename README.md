@@ -428,6 +428,40 @@ Para mayor throughput:
 
 ---
 
+## 🐳 Despliegue con Contenedores
+
+El proyecto incluye un `Dockerfile` optimizado usando `uv` para una construcción rápida y ligera.
+
+### Requisitos previos
+Asegúrate de haber generado los artefactos del modelo antes de construir la imagen (si no los tienes ya):
+```bash
+uv run python src/data_prep.py
+```
+
+### Docker
+
+```bash
+# Construir la imagen
+docker build -t imdb-sentiment .
+
+# Ejecutar el contenedor
+docker run -p 8000:8000 imdb-sentiment
+```
+
+### Podman
+
+```bash
+# Construir la imagen
+podman build -t imdb-sentiment .
+
+# Ejecutar el contenedor
+podman run -p 8000:8000 imdb-sentiment
+```
+
+La API estará disponible en `http://localhost:8000`.
+
+---
+
 ## 🐛 Troubleshooting
 
 ### "ModuleNotFoundError"
