@@ -5,9 +5,9 @@ import os
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from src.api import app, _sentiment_service
+from src.api import app
 from src.config import ARTIFACTS_DIR
-from src.services import SentimentAnalysisService
+from src import services
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -18,12 +18,10 @@ def load_models_for_tests():
     if not os.path.exists(ARTIFACTS_DIR):
         pytest.skip("Artifacts no encontrados. Ejecuta: uv run python -m src.data_prep")
     
-    # Inicializar el servicio global de la API
-    import src.api as api_module
-    api_module._sentiment_service = SentimentAnalysisService()
-    api_module._sentiment_service.load_models()
+    # Cargar modelos
+    services.load_models()
     
-    if not api_module._sentiment_service.is_ready:
+    if not services.is_ready():
         pytest.skip("Error cargando modelos. Ejecuta: uv run python -m src.data_prep")
     
     print("✅ Modelos cargados exitosamente\n")
