@@ -23,12 +23,22 @@ Abrir `api_requests.http` y hacer click en "Send Request" sobre cada petición.
 
 ### 5. Tests de Concurrencia
 ```bash
-# Opción 1: Script Python (análisis completo)
+# Opción 1: Script Visual (recomendado - muestra peticiones en tiempo real)
+uv run python src/test_visual_concurrency.py
+
+# Opción 2: Script completo (análisis detallado con estadísticas)
 uv run python src/test_concurrency.py
 
-# Opción 2: Script bash (rápido)
+# Opción 3: Script bash (rápido)
 ./test_concurrency.sh
 ```
+
+**El script visual muestra:**
+- ⏱️ Timestamp de cada petición
+- 🚀 Cuando inicia cada request
+- ✅/❌ Cuando termina y su latencia
+- 📊 Cuántas peticiones concurrentes hay en cada momento
+- █████ Gráfico ASCII en tiempo real
 
 ---
 
@@ -157,7 +167,7 @@ done
 O usar el benchmark incluido en el script:
 
 ```bash
-./curl_examples.sh  # Ver sección 7
+./scripts/curl_examples.sh  # Ver sección 7
 ```
 
 ---
@@ -168,7 +178,7 @@ O usar el benchmark incluido en el script:
 Análisis detallado con estadísticas completas:
 
 ```bash
-uv run python src/test_concurrency.py
+uv run python scripts/test_concurrency.py
 ```
 
 **Escenarios incluidos:**
@@ -188,7 +198,7 @@ uv run python src/test_concurrency.py
 Test rápido con curl y GNU parallel:
 
 ```bash
-./test_concurrency.sh
+./scripts/test_concurrency.sh
 ```
 
 **Requisitos:**

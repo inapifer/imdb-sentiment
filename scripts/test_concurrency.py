@@ -8,6 +8,7 @@ import time
 import statistics
 from typing import List, Dict, Any
 import sys
+from datetime import datetime
 
 # Configuration
 API_URL = "http://localhost:8000"
@@ -17,9 +18,78 @@ PREDICT_ENDPOINT = f"{API_URL}/predict"
 TEST_REVIEW = "This movie was absolutely fantastic! Great acting and amazing plot."
 
 
-async def make_request(session: aiohttp.ClientSession, review_text: str, request_id: int) -> Dict[str, Any]:
-    """Hacer una petición asíncrona."""
+def visualize_concurrency_timeline(results: List[Dict[str, Any]]):
+    """Crear una visualización de la concurrencia a lo largo del tiempo."""
+    if not results:
+        return
+    
+    # Obtener tiempos
+    start_times = [(r.get("start_time"), r.get("request_id")) for r in results if r.get("start_time")]
+    end_times = [(r.get("end_time"), r.get("request_id")) for r in results if r.get("end_time")]
+    
+    if not start_times or not end_times:
+        return
+    
+    # Ordenar eventos por tiempo
+    events = []
+    for t, rid in start_times:
+        events.append((t, "start", rid))
+    for t, rid in end_times:
+        events.append((t, "end", rid))
+    
+    events.sort(key=lambda x: x[0])
+    
+    # Calcular concurrencia en cada momento
+    min_time = events[0][0]
+    max_time = events[-1][0]
+    duration = max_time - min_time
+    
+    concurrent = 0
+    max_concurrent = 0
+    timeline = []
+    
+    for event_time, event_type, _ in events:
+        if event_type == "start":
+            concurrent += 1
+            max_concurrent = max(max_concurrent, concurrent)
+        else:
+            concurrent -= 1
+        
+        relative_time = event_time - min_time
+        timeline.append((relative_time, concurrent))
+    
+    # Crear visualización ASCII (muestrear 50 puntos)
+    n_points = min(50, len(timeline))
+    step = max(1, len(timeline) // n_points)
+    sampled = timeline[::step]
+    
+    print(f"   Duración: {duration:.2f}s | Max Concurrencia: {max_concurrent}")
+    print("   " + "-" * 60)
+    
+    # Escalar para visualización
+    if max_concurrent > 0:
+        for t, count in sampled[:20]:  # Mostrar primeros 20 puntos
+            bar_length = int((count / max_concurrent) * 40)
+            bar = "█" * bar_length
+            print(f"   {t:5.2f}s │{bar} {count}")
+    
+    print("   " + "-" * 60)
+
+
+async def make_request(session: aiohttp.ClientSession, review_text: str, request_id: int, 
+                      start_timestamp: float, active_counter: Dict[str, int]) -> Dict[str, Any]:
+    """Hacer una petición asíncrona con tracking de concurrencia."""
     start_time = time.time()
+    
+    # Incrementar contador de peticiones activas
+    active_counter["count"] += 1
+    current_active = active_counter["count"]
+    if current_active > active_counter.get("max", 0):
+        active_counter["max"] = current_active
+    
+    # Mostrar indicador visual
+    elapsed = time.time() - start_timestamp
+    print(f"  [{elapsed:6.2f}s] 🚀 Request #{request_id:3d} iniciada | Activas: {current_active:3d}", flush=True)
     
     try:
         async with session.post(
@@ -29,35 +99,53 @@ async def make_request(session: aiohttp.ClientSession, review_text: str, request
         ) as response:
             latency_ms = (time.time() - start_time) * 1000
             
+            # Decrementar contador
+            active_counter["count"] -= 1
+            current_active = active_counter["count"]
+            
             if response.status == 200:
                 data = await response.json()
+                elapsed = time.time() - start_timestamp
+                print(f"  [{elapsed:6.2f}s] ✅ Request #{request_id:3d} completada ({latency_ms:6.1f}ms) | Activas: {current_active:3d}", flush=True)
                 return {
                     "success": True,
                     "request_id": request_id,
                     "latency_ms": latency_ms,
                     "sentiment": data.get("sentiment"),
-                    "confidence": data.get("confidence")
+                    "confidence": data.get("confidence"),
+                    "start_time": start_time,
+                    "end_time": time.time()
                 }
             else:
+                elapsed = time.time() - start_timestamp
+                print(f"  [{elapsed:6.2f}s] ❌ Request #{request_id:3d} error {response.status} | Activas: {current_active:3d}", flush=True)
                 return {
                     "success": False,
                     "request_id": request_id,
                     "latency_ms": latency_ms,
-                    "error": f"Status {response.status}"
+                    "error": f"Status {response.status}",
+                    "start_time": start_time,
+                    "end_time": time.time()
                 }
     except Exception as e:
         latency_ms = (time.time() - start_time) * 1000
+        active_counter["count"] -= 1
+        current_active = active_counter["count"]
+        elapsed = time.time() - start_timestamp
+        print(f"  [{elapsed:6.2f}s] ❌ Request #{request_id:3d} excepción: {str(e)[:30]} | Activas: {current_active:3d}", flush=True)
         return {
             "success": False,
             "request_id": request_id,
             "latency_ms": latency_ms,
-            "error": str(e)
+            "error": str(e),
+            "start_time": start_time,
+            "end_time": time.time()
         }
 
 
-async def run_concurrent_requests(n_requests: int, batch_size: int = None) -> List[Dict[str, Any]]:
+async def run_concurrent_requests(n_requests: int, batch_size: int | None = None) -> List[Dict[str, Any]]:
     """
-    Ejecutar N peticiones concurrentes.
+    Ejecutar N peticiones concurrentes con visualización en tiempo real.
     
     Args:
         n_requests: Número total de peticiones
@@ -67,6 +155,8 @@ async def run_concurrent_requests(n_requests: int, batch_size: int = None) -> Li
         batch_size = n_requests
     
     results = []
+    start_timestamp = time.time()
+    active_counter = {"count": 0, "max": 0}
     
     async with aiohttp.ClientSession() as session:
         # Ejecutar en batches si es necesario
@@ -74,11 +164,12 @@ async def run_concurrent_requests(n_requests: int, batch_size: int = None) -> Li
             batch_end = min(batch_start + batch_size, n_requests)
             batch_requests = batch_end - batch_start
             
-            print(f"🚀 Lanzando batch de {batch_requests} peticiones (IDs: {batch_start}-{batch_end-1})...")
+            print(f"\n🚀 Lanzando batch de {batch_requests} peticiones (IDs: {batch_start}-{batch_end-1})...")
+            print(f"   Tiempo: {time.time() - start_timestamp:.2f}s desde el inicio\n")
             
             # Crear todas las tareas del batch
             tasks = [
-                make_request(session, TEST_REVIEW, i)
+                make_request(session, TEST_REVIEW, i, start_timestamp, active_counter)
                 for i in range(batch_start, batch_end)
             ]
             
@@ -86,9 +177,15 @@ async def run_concurrent_requests(n_requests: int, batch_size: int = None) -> Li
             batch_results = await asyncio.gather(*tasks)
             results.extend(batch_results)
             
+            print(f"\n   ✅ Batch completado | Max concurrencia alcanzada: {active_counter['max']}")
+            
             # Pequeña pausa entre batches si hay más
             if batch_end < n_requests:
+                print(f"   ⏸️  Pausa de 0.5s antes del siguiente batch...\n")
                 await asyncio.sleep(0.5)
+                # Reset counter para el siguiente batch
+                active_counter["count"] = 0
+                active_counter["max"] = 0
     
     return results
 
@@ -109,6 +206,11 @@ def analyze_results(results: List[Dict[str, Any]], total_time: float):
     print(f"❌ Fallidas: {failed} ({failed/total*100:.1f}%)")
     print(f"⏱️  Tiempo Total: {total_time:.2f}s")
     print(f"🔥 Throughput: {total/total_time:.2f} requests/sec")
+    
+    # Visualización de timeline de concurrencia
+    if results and results[0].get("start_time"):
+        print("\n📈 TIMELINE DE CONCURRENCIA:")
+        visualize_concurrency_timeline(results)
     
     # Latencias (solo exitosas)
     latencies = [r["latency_ms"] for r in results if r.get("success")]
@@ -238,14 +340,20 @@ async def test_mixed_reviews():
     
     results = []
     start = time.time()
+    start_timestamp = start
+    active_counter = {"count": 0, "max": 0}
+    
+    print(f"\n🚀 Lanzando 30 peticiones variadas simultáneamente...\n")
     
     async with aiohttp.ClientSession() as session:
         tasks = []
         for i in range(30):
             review = reviews[i % len(reviews)]
-            tasks.append(make_request(session, review, i))
+            tasks.append(make_request(session, review, i, start_timestamp, active_counter))
         
         results = await asyncio.gather(*tasks)
+    
+    print(f"\n   ✅ Todas completadas | Max concurrencia alcanzada: {active_counter['max']}")
     
     total_time = time.time() - start
     analyze_results(results, total_time)

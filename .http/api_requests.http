@@ -56,7 +56,7 @@ POST {{baseUrl}}/predict
 Content-Type: {{contentType}}
 
 {
-  "review_text": "Awful and boring."
+  "review_text": "I did not enjoy it"
 }
 
 ###
