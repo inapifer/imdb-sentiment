@@ -1,59 +1,72 @@
+"""Script de prueba manual para verificar los artefactos entrenados."""
 import os
-import joblib
-import faiss
 import pickle
+
+import faiss
+import joblib
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
+# Configuración
 ARTIFACTS_DIR = "artifacts"
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
-def test_artifacts():
-    print("🧪 Testing Artifacts...")
-    
-    # Load paths
-    model_path = os.path.join(ARTIFACTS_DIR, "sentiment_model.joblib")
-    index_path = os.path.join(ARTIFACTS_DIR, "vector_store.faiss")
+
+def test_artifacts() -> None:
+    """Prueba los artefactos: clasificador, índice FAISS y metadatos."""
+    print("🧪 Verificando Artefactos...\n")
+
+    # Rutas de los artefactos
+    classifier_path = os.path.join(ARTIFACTS_DIR, "sentiment_model.joblib")
+    vector_index_path = os.path.join(ARTIFACTS_DIR, "vector_store.faiss")
     metadata_path = os.path.join(ARTIFACTS_DIR, "metadata.pkl")
-    
-    if not all(os.path.exists(p) for p in [model_path, index_path, metadata_path]):
-        print("❌ Missing artifacts!")
+
+    # Verificar existencia
+    artifact_paths = [classifier_path, vector_index_path, metadata_path]
+    if not all(os.path.exists(path) for path in artifact_paths):
+        print("❌ Faltan artefactos. Ejecuta primero: uv run python -m src.data_prep")
         return
 
-    # Load everything
-    clf = joblib.load(model_path)
-    index = faiss.read_index(index_path)
+    # Cargar artefactos
+    sentiment_classifier = joblib.load(classifier_path)  # LogisticRegression
+    vector_index = faiss.read_index(vector_index_path)    # FAISS Index
     with open(metadata_path, "rb") as f:
-        metadata = pickle.load(f)
+        metadata = pickle.load(f)  # {"texts": [...], "labels": [...]}
+
+    embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+
+    # Texto de prueba
+    test_review = "I tried to stay until the end, but this was too much for me"
+    print(f"📝 Reseña de prueba: '{test_review}'")
+
+    # 1. Generar embedding normalizado
+    review_embedding = embedding_model.encode([test_review])
+    faiss.normalize_L2(review_embedding)
+
+    # 2. Predecir sentimiento
+    predicted_class = sentiment_classifier.predict(review_embedding)[0]
+    class_probabilities = sentiment_classifier.predict_proba(review_embedding)[0]
     
-    embedding_model = SentenceTransformer(MODEL_NAME)
-    
-    # Test Input
-    test_text = "I try to stay until the end, but this was too much for me, I could not stay there"
-    print(f"\n📝 Test Input: '{test_text}'")
-    
-    # 1. Embed
-    embedding = embedding_model.encode([test_text])
-    faiss.normalize_L2(embedding)
-    
-    # 2. Predict Sentiment
-    prediction = clf.predict(embedding)[0]
-    proba = clf.predict_proba(embedding)[0]
-    sentiment = "Positive" if prediction == 1 else "Negative"
-    confidence = proba[prediction]
-    
-    print(f"🔮 Prediction: {sentiment} (Confidence: {confidence:.4f})")
-    
-    # 3. Search Similar
-    k = 3
-    D, I = index.search(embedding, k)
-    
-    print(f"\n🔍 Top {k} Similar Reviews:")
-    for i, idx in enumerate(I[0]):
-        sim_score = D[0][i]
-        retrieved_text = metadata["texts"][idx]
-        retrieved_label = "Positive" if metadata["labels"][idx] == 1 else "Negative"
-        print(f"   {i+1}. [Score: {sim_score:.4f}] ({retrieved_label}) {retrieved_text[:100]}...")
+    sentiment_label = "Positive" if predicted_class == 1 else "Negative"
+    confidence_score = class_probabilities[predicted_class]
+
+    print(f"🔮 Predicción: {sentiment_label} (Confianza: {confidence_score:.2%})")
+
+    # 3. Buscar reseñas similares
+    num_similar = 3
+    similarity_scores, similar_indices = vector_index.search(review_embedding, num_similar)
+
+    print(f"\n🔍 Top {num_similar} Reseñas Similares:")
+    for rank, idx in enumerate(similar_indices[0], start=1):
+        score = similarity_scores[0][rank - 1]
+        similar_text = metadata["texts"][idx]
+        similar_label = "Positive" if metadata["labels"][idx] == 1 else "Negative"
+        
+        # Truncar texto para mejor visualización
+        truncated_text = similar_text[:100] + "..." if len(similar_text) > 100 else similar_text
+        print(f"   {rank}. [{similar_label}] Score: {score:.4f}")
+        print(f"      {truncated_text}\n")
+
 
 if __name__ == "__main__":
     test_artifacts()

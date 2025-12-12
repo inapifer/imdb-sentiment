@@ -292,3 +292,43 @@ uv add --dev pre-commit
 - [ ] Type hints en todo
 - [ ] Docstrings en funciones públicas
 - [ ] Máximo 100 caracteres/línea
+
+## 🏛 SOLID Principles & Clean Architecture
+
+### Principios SOLID (OBLIGATORIO)
+1. **SRP (Single Responsibility):** Cada módulo tiene una sola responsabilidad
+   - `config.py` → Configuración
+   - `domain.py` → Interfaces y modelos de negocio
+   - `services.py` → Implementaciones (embedder, classifier, vector store)
+   - `api.py` → Endpoints HTTP
+   - `data_prep.py` → Pipeline de entrenamiento
+
+2. **OCP (Open/Closed):** Extender sin modificar
+   - Interfaces abstractas (`IEmbedder`, `IClassifier`, `IVectorStore`)
+   - Permite cambiar implementaciones sin tocar consumidores
+
+3. **LSP (Liskov Substitution):** Las subclases deben ser intercambiables
+   - Cualquier implementación de `IClassifier` funciona igual en la API
+
+4. **ISP (Interface Segregation):** Interfaces pequeñas y específicas
+   - Separar `train()` de `predict()` si un cliente solo necesita inferencia
+
+5. **DIP (Dependency Inversion):** Depender de abstracciones, no de concreciones
+   - La API depende de interfaces, no de `SentenceTransformer` directamente
+
+### Arquitectura en Capas
+```
+src/
+├── config.py        # Configuración (constantes, paths)
+├── domain.py        # Core Business (interfaces, DTOs)
+├── services.py      # Application Logic (implementaciones)
+├── api.py           # Presentation Layer (FastAPI)
+└── data_prep.py     # CLI/Script Layer (entrenamiento)
+```
+
+**Reglas:**
+- ✅ `domain.py` NO importa nada de `services.py` o `api.py`
+- ✅ `services.py` implementa interfaces de `domain.py`
+- ✅ `api.py` usa solo abstracciones de `domain.py`
+- ❌ NUNCA lógica de negocio en controladores (endpoints)
+- ❌ NUNCA dependencias circulares

@@ -1,15 +1,13 @@
-"""
-Configuración de pytest y fixtures compartidos
-"""
-import pytest
+"""Configuración de pytest y fixtures compartidos."""
 import asyncio
 import os
-import joblib
-import faiss
-import pickle
-from sentence_transformers import SentenceTransformer
-from httpx import AsyncClient, ASGITransport
-from src.api import app, models, ARTIFACTS_DIR, MODEL_NAME
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from src.api import app, _sentiment_service
+from src.config import ARTIFACTS_DIR
+from src.services import SentimentAnalysisService
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -17,32 +15,19 @@ def load_models_for_tests():
     """Cargar modelos una sola vez antes de todos los tests."""
     print("\n🚀 Cargando modelos para tests...")
     
-    # Verificar que los artifacts existen
     if not os.path.exists(ARTIFACTS_DIR):
-        pytest.skip("Artifacts no encontrados. Ejecuta: uv run python src/data_prep.py")
+        pytest.skip("Artifacts no encontrados. Ejecuta: uv run python -m src.data_prep")
     
-    try:
-        # Load Classifier
-        models["clf"] = joblib.load(os.path.join(ARTIFACTS_DIR, "sentiment_model.joblib"))
-        
-        # Load FAISS Index
-        models["index"] = faiss.read_index(os.path.join(ARTIFACTS_DIR, "vector_store.faiss"))
-        
-        # Load Metadata
-        with open(os.path.join(ARTIFACTS_DIR, "metadata.pkl"), "rb") as f:
-            models["metadata"] = pickle.load(f)
-            
-        # Load Embedding Model
-        models["embedding_model"] = SentenceTransformer(MODEL_NAME)
-        
-        print("✅ Modelos cargados exitosamente\n")
-    except Exception as e:
-        pytest.skip(f"Error cargando modelos: {e}. Ejecuta: uv run python src/data_prep.py")
+    # Inicializar el servicio global de la API
+    import src.api as api_module
+    api_module._sentiment_service = SentimentAnalysisService()
+    api_module._sentiment_service.load_models()
     
+    if not api_module._sentiment_service.is_ready:
+        pytest.skip("Error cargando modelos. Ejecuta: uv run python -m src.data_prep")
+    
+    print("✅ Modelos cargados exitosamente\n")
     yield
-    
-    # Cleanup
-    models.clear()
 
 
 @pytest.fixture(scope="session")

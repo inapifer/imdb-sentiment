@@ -1,0 +1,50 @@
+# Makefile - IMDB Sentiment Analysis Project
+# Comandos esenciales para el día a día
+
+.PHONY: help install train api test lint clean
+
+help: ## Muestra este mensaje de ayuda
+	@echo "📋 Comandos disponibles:"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+
+install: ## Instala dependencias con uv
+	@echo "📦 Instalando dependencias..."
+	uv sync
+
+train: ## Entrena el modelo y genera artefactos
+	@echo "🎓 Entrenando modelo..."
+	uv run python -m src.data_prep
+
+api: ## Inicia el servidor FastAPI
+	@echo "🚀 Iniciando servidor en http://localhost:8000"
+	uv run uvicorn src.api:app --reload --host 0.0.0.0 --port 8000
+
+test: ## Ejecuta todos los tests
+	@echo "🧪 Ejecutando tests..."
+	uv run pytest tests/ -v
+
+test-cov: ## Ejecuta tests con reporte de cobertura
+	@echo "📊 Ejecutando tests con cobertura..."
+	uv run pytest tests/ --cov=src --cov-report=html --cov-report=term
+
+lint: ## Verifica tipos con mypy
+	@echo "🔍 Verificando tipos..."
+	uv run mypy src/ --config-file=mypy.ini
+
+format: ## Formatea el código con ruff
+	@echo "✨ Formateando código..."
+	uv run ruff check src/ tests/ --fix || true
+	uv run ruff format src/ tests/
+
+quick: ## Test rápido (solo health + predict básicos)
+	@echo "⚡ Tests rápidos..."
+	uv run pytest tests/test_health.py tests/test_predict.py::TestPredictEndpointBasics -v
+
+clean: ## Limpia archivos generados
+	@echo "🧹 Limpiando archivos temporales..."
+	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	find . -type f -name "*.pyc" -delete
+	rm -rf .pytest_cache htmlcov .coverage .mypy_cache .ruff_cache
+
+dev: install train ## Setup completo para desarrollo (install + train)
+	@echo "✅ Entorno listo para desarrollo"
