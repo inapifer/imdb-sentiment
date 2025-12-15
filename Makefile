@@ -48,3 +48,44 @@ clean: ## Limpia archivos generados
 
 dev: install train ## Setup completo para desarrollo (install + train)
 	@echo "✅ Entorno listo para desarrollo"
+
+# ============================================
+# 🐳 Docker / Podman Commands
+# ============================================
+IMAGE_NAME := imdb-sentiment
+CONTAINER_NAME := imdb-api
+PORT := 8000
+
+docker-build: ## Construye la imagen con Docker
+	@echo "🐳 Construyendo imagen con Docker..."
+	docker build -t $(IMAGE_NAME) .
+
+docker-run: ## Ejecuta el contenedor con Docker
+	@echo "🐳 Iniciando contenedor con Docker..."
+	docker run -d -p $(PORT):8000 --name $(CONTAINER_NAME) $(IMAGE_NAME)
+	@echo "✅ Servicio disponible en http://localhost:$(PORT)"
+
+docker-stop: ## Detiene y elimina el contenedor Docker
+	@echo "🐳 Deteniendo contenedor Docker..."
+	docker stop $(CONTAINER_NAME) || true
+	docker rm $(CONTAINER_NAME) || true
+
+docker-logs: ## Muestra logs del contenedor Docker
+	docker logs -f $(CONTAINER_NAME)
+
+podman-build: ## Construye la imagen con Podman
+	@echo "🦭 Construyendo imagen con Podman..."
+	podman build -t $(IMAGE_NAME) .
+
+podman-run: ## Ejecuta el contenedor con Podman
+	@echo "🦭 Iniciando contenedor con Podman..."
+	podman run -d -p $(PORT):8000 --name $(CONTAINER_NAME) $(IMAGE_NAME)
+	@echo "✅ Servicio disponible en http://localhost:$(PORT)"
+
+podman-stop: ## Detiene y elimina el contenedor Podman
+	@echo "🦭 Deteniendo contenedor Podman..."
+	podman stop $(CONTAINER_NAME) || true
+	podman rm $(CONTAINER_NAME) || true
+
+podman-logs: ## Muestra logs del contenedor Podman
+	podman logs -f $(CONTAINER_NAME)
