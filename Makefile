@@ -56,7 +56,12 @@ IMAGE_NAME := imdb-sentiment
 CONTAINER_NAME := imdb-api
 PORT := 8000
 
-docker-build: ## Construye la imagen con Docker
+docker-requirements: ## Genera requirements.txt localmente (opcional, útil para debugging)
+	@echo "📝 Generando requirements.txt desde pyproject.toml..."
+	uv export --no-dev --no-hashes -o requirements.txt
+	@echo "✅ requirements.txt actualizado"
+
+docker-build: ## Construye la imagen con Docker (autónomo, no requiere pasos previos)
 	@echo "🐳 Construyendo imagen con Docker..."
 	docker build -t $(IMAGE_NAME) .
 
@@ -73,7 +78,7 @@ docker-stop: ## Detiene y elimina el contenedor Docker
 docker-logs: ## Muestra logs del contenedor Docker
 	docker logs -f $(CONTAINER_NAME)
 
-podman-build: ## Construye la imagen con Podman
+podman-build: ## Construye la imagen con Podman (autónomo, no requiere pasos previos)
 	@echo "🦭 Construyendo imagen con Podman..."
 	podman build -t $(IMAGE_NAME) .
 

@@ -36,7 +36,7 @@ def main() -> None:
     os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 
     # 1. Cargar datos
-    print("📦 Cargando dataset IMDB...")
+    print("📦 Cargando dataset IMDB..")
     dataset = load_dataset("imdb")
     
     train_df = pd.DataFrame(dataset["train"]).sample(n=DATASET_SIZE, random_state=RANDOM_STATE)

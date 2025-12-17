@@ -1,8 +1,57 @@
+# ==============================================================================
+# Docker Ignore - Excluir archivos innecesarios para reducir contexto de build
+# ==============================================================================
+
+# Git
 .git
+.gitignore
+
+# Python
 .venv
 __pycache__
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info
+dist/
+build/
+eggs/
+
+# Testing
 .pytest_cache
 .coverage
 htmlcov
+coverage.xml
+*.cover
+tests/
+scripts/
+
+# IDE/Editor
+.vscode
+.idea
+*.swp
+*.swo
 .DS_Store
+
+# Documentation (no necesaria en runtime)
+*.md
+!README.md
+docs/
+
+# Notebooks (pesados y no necesarios en producción)
+*.ipynb
+.ipynb_checkpoints
+
+# Archivos de desarrollo
+Makefile
+mypy.ini
+pytest.ini
+.ruff_cache
+
+# Cache de modelos (se descargan en runtime si es necesario)
+.cache/
+
+# Logs
+*.log
+logs/

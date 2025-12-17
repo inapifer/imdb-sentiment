@@ -59,6 +59,16 @@ Content-Type: {{contentType}}
   "review_text": "I did not enjoy it"
 }
 
+
+### Reseña Negativa - Corta
+POST {{baseUrl}}/predict
+Content-Type: {{contentType}}
+
+{
+  "review_text": "I would not recommend it at all."
+}
+
+
 ###
 
 ### Reseña Mixta - Edge Case
